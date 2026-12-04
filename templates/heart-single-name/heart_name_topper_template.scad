@@ -1,6 +1,8 @@
 // ============================================================
 //  Heart-framed single-name cake topper - reusable template
-//  Change NAME and export STL (F6 then Export > STL).
+//  Easiest: ask Claude, or run  python3 tools/make_topper.py "Name"
+//  which auto-sizes the name, joins loose i/j dots and checks it.
+//  By hand: change NAME and export STL (F6 then Export > STL).
 //  Prints PUBLIC FACE DOWN: geometry is mirrored on purpose,
 //  so lettering reads backwards in the slicer top view.
 //  Do NOT mirror/flip it again in Flashforge.
@@ -23,8 +25,14 @@ STAKE_X    = 29;     // mm either side of centre
 STAKE_W    = 4.0;    // mm
 STAKE_BELOW = 55;    // mm, how far stake tips go below the heart's point
 POINT_LEN  = 8;      // mm, taper at stake tip
+STAKE_TOP  = -34;    // mm, stakes start here inside the heart (fixed, NOT tied to the name)
 
 $fn = 48;
+
+// ---- used by tools/make_topper.py; leave alone when editing by hand ----
+BRIDGES    = [];     // [[x, y_bottom, y_top, width], ...] joins loose dots to their letter
+PART       = "topper"; // "topper" = finished part, "name" = name only (for measuring)
+MIRROR     = true;   // false only for measuring
 
 // ---- heart curve (classic parametric heart), point down ----
 function hx(t) = 16 * pow(sin(t), 3);
@@ -37,8 +45,16 @@ HEART_BOTTOM = -17 * K;
 
 module name2d() {
     translate([0, BASELINE])
-        resize([NAME_W, 0], auto = true)
+        if (NAME_W > 0)
+            resize([NAME_W, 0], auto = true)
+                text(NAME, font = FONT, size = 30, halign = "center", valign = "baseline");
+        else
             text(NAME, font = FONT, size = 30, halign = "center", valign = "baseline");
+}
+
+module bridges2d() {
+    for (b = BRIDGES)
+        translate([b[0] - b[3] / 2, b[1]]) square([b[3], b[2] - b[1]]);
 }
 
 module bar2d() {
@@ -55,7 +71,7 @@ module small_heart2d() {
 }
 
 module stake2d(x) {
-    top = BASELINE - 25;                // starts inside the heart, gets clipped/fused
+    top = STAKE_TOP;                    // starts inside the heart, gets clipped/fused
     tip = HEART_BOTTOM - STAKE_BELOW;
     translate([x, 0]) {
         translate([-STAKE_W / 2, tip + POINT_LEN]) square([STAKE_W, top - tip - POINT_LEN]);
@@ -77,8 +93,14 @@ module topper2d() {
         bar2d();
         if (SMALL_HEART > 0) small_heart2d();
         stakes_outside_heart();
+        bridges2d();
     }
 }
 
 // mirrored for public-face-down printing
-mirror([1, 0, 0]) linear_extrude(THICK) topper2d();
+if (PART == "name")
+    linear_extrude(THICK) name2d();
+else if (MIRROR)
+    mirror([1, 0, 0]) linear_extrude(THICK) topper2d();
+else
+    linear_extrude(THICK) topper2d();

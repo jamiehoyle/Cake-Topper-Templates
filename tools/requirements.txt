@@ -1,0 +1,6 @@
+trimesh
+shapely
+numpy
+matplotlib
+networkx
+scipy
